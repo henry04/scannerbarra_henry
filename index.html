@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escáner de Códigos de Barras</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      color: var(--accent);
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    #reader {
+      width: 100%;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #000;
+      border: 2px solid #334155;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px 14px;
+      border: none;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #0f172a;
+    }
+
+    .btn-success {
+      background-color: var(--success);
+      color: #052e16;
+    }
+
+    .btn-secondary {
+      background-color: #334155;
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background-color: var(--danger);
+      color: #fff;
+    }
+
+    .card {
+      background-color: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .card-header h2 {
+      font-size: 1rem;
+    }
+
+    .badge {
+      background: #334155;
+      color: var(--accent);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+    /* Captura rápida de nota tras escanear */
+    .note-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      border: 2px solid var(--accent);
+      background: #132238;
+    }
+
+    .note-box.active {
+      display: flex;
+    }
+
+    .note-code {
+      font-family: monospace;
+      font-size: 1rem;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .note-input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .note-input:focus {
+      border-color: var(--accent);
+    }
+
+    ul#code-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .code-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    .code-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .code-value {
+      font-family: monospace;
+      font-size: 0.95rem;
+      word-break: break-all;
+    }
+
+    .code-note {
+      font-size: 0.82rem;
+      color: var(--accent);
+    }
+
+    .code-note.empty-note {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .item-actions button {
+      flex: none;
+      background: transparent;
+      padding: 4px 8px;
+      font-size: 0.95rem;
+    }
+
+    .btn-edit {
+      color: var(--accent);
+    }
+
+    .btn-del {
+      color: var(--danger);
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 16px 0;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--success);
+      color: #052e16;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 20;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Escáner de Códigos</h1>
+      <p>Escanea, agrega una nota rápida y comparte la lista</p>
+    </header>
+
+    <div id="reader"></div>
+
+    <div class="controls">
+      <button id="btn-start" class="btn-primary">Iniciar cámara</button>
+      <button id="btn-stop" class="btn-secondary" disabled>Detener</button>
+    </div>
+
+    <!-- Nota al momento de escanear -->
+    <div id="note-box" class="card note-box">
+      <div class="card-header" style="margin-bottom: 0;">
+        <h2>Código detectado</h2>
+        <span class="badge">Nota rápida</span>
+      </div>
+      <div id="pending-code" class="note-code"></div>
+      <input
+        id="note-input"
+        class="note-input"
+        type="text"
+        placeholder="Ej. Monitor, Laptop lab 3, Fuente..."
+        autocomplete="off"
+      />
+      <div class="controls">
+        <button id="btn-save-next" class="btn-success">Guardar y seguir</button>
+        <button id="btn-skip-note" class="btn-secondary">Sin nota</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Códigos escaneados</h2>
+        <span class="badge" id="counter">0</span>
+      </div>
+      <ul id="code-list">
+        <li class="empty">Aún no hay códigos escaneados.</li>
+      </ul>
+    </div>
+
+    <div class="controls">
+      <button id="btn-share" class="btn-success" disabled>Compartir</button>
+      <button id="btn-copy" class="btn-secondary" disabled>Copiar</button>
+      <button id="btn-clear" class="btn-danger" disabled>Limpiar</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Mensaje</div>
+
+  <script>
+    const STORAGE_KEY = "scanner_codes_v1";
+    const html5QrCode = new Html5Qrcode("reader");
+
+    const btnStart = document.getElementById("btn-start");
+    const btnStop = document.getElementById("btn-stop");
+    const btnShare = document.getElementById("btn-share");
+    const btnCopy = document.getElementById("btn-copy");
+    const btnClear = document.getElementById("btn-clear");
+    const codeListEl = document.getElementById("code-list");
+    const counterEl = document.getElementById("counter");
+    const toastEl = document.getElementById("toast");
+
+    const noteBox = document.getElementById("note-box");
+    const pendingCodeEl = document.getElementById("pending-code");
+    const noteInput = document.getElementById("note-input");
+    const btnSaveNext = document.getElementById("btn-save-next");
+    const btnSkipNote = document.getElementById("btn-skip-note");
+
+    let codes = loadCodes();
+    let isScanning = false;
+    let isPausedForNote = false;
+    let pendingCode = null;
+    let editingIndex = null;
+
+    function loadCodes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCodes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(codes));
+      } catch {}
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg, isError = false) {
+      toastEl.textContent = msg;
+      toastEl.style.background = isError ? "#ef4444" : "#22c55e";
+      toastEl.style.color = isError ? "#fff" : "#052e16";
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 1800);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.value = 0.1;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          ctx.close();
+        }, 100);
+      } catch (_) {}
+    }
+
+    function getShareText() {
+      return codes
+        .map((item, i) =>
+          item.note ? `${i + 1}. ${item.code} — ${item.note}` : `${i + 1}. ${item.code}`
+        )
+        .join("\n");
+    }
+
+    function renderList() {
+      counterEl.textContent = codes.length;
+      const hasItems = codes.length > 0;
+      btnShare.disabled = !hasItems;
+      btnCopy.disabled = !hasItems;
+      btnClear.disabled = !hasItems;
+
+      if (!hasItems) {
+        codeListEl.innerHTML = `<li class="empty">Aún no hay códigos escaneados.</li>`;
+        return;
+      }
+
+      codeListEl.innerHTML = codes
+        .map((item, index) => {
+          const noteHtml = item.note
+            ? `<span class="code-note">Nota: ${escapeHtml(item.note)}</span>`
+            : `<span class="code-note empty-note">Sin nota</span>`;
+
+          return `
+            <li class="code-item">
+              <div class="code-meta">
+                <span class="code-value">${index + 1}. ${escapeHtml(item.code)}</span>
+                ${noteHtml}
+              </div>
+              <div class="item-actions">
+                <button class="btn-edit" onclick="editNote(${index})" title="Editar nota">✎</button>
+                <button class="btn-del" onclick="removeCode(${index})" title="Eliminar">✕</button>
+              </div>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    window.editNote = (index) => {
+      const current = codes[index];
+      if (!current) return;
+      const updated = prompt(`Nota para ${current.code}:`, current.note || "");
+      if (updated === null) return;
+      codes[index].note = updated.trim();
+      saveCodes();
+      renderList();
+      showToast("Nota actualizada");
+    };
+
+    window.removeCode = (index) => {
+      codes.splice(index, 1);
+      saveCodes();
+      renderList();
+    };
+
+    function openNoteBox(code, indexToEdit = null) {
+      pendingCode = code;
+      editingIndex = indexToEdit;
+      pendingCodeEl.textContent = code;
+      noteInput.value = indexToEdit !== null ? (codes[indexToEdit]?.note || "") : "";
+      noteBox.classList.add("active");
+      setTimeout(() => noteInput.focus(), 60);
+    }
+
+    async function closeNoteBoxAndResume() {
+      noteBox.classList.remove("active");
+      pendingCode = null;
+      editingIndex = null;
+      noteInput.value = "";
+      isPausedForNote = false;
+
+      if (isScanning) {
+        try {
+          await html5QrCode.resume();
+        } catch (_) {}
+      }
+    }
+
+    async function commitNote(noteText) {
+      if (editingIndex !== null && codes[editingIndex]) {
+        codes[editingIndex].note = noteText.trim();
+      } else if (pendingCode !== null) {
+        codes.push({
+          code: pendingCode,
+          note: noteText.trim(),
+        });
+      }
+      saveCodes();
+      renderList();
+      showToast(noteText.trim() ? `Guardado: ${noteText.trim()}` : "Código guardado");
+      await closeNoteBoxAndResume();
+    }
+
+    async function onScanSuccess(decodedText) {
+      if (isPausedForNote) return;
+      isPausedForNote = true;
+
+      playBeep();
+      if (navigator.vibrate) navigator.vibrate(100);
+
+      try {
+        await html5QrCode.pause(true);
+      } catch (_) {}
+
+      openNoteBox(decodedText, null);
+    }
+
+    btnSaveNext.addEventListener("click", () => commitNote(noteInput.value));
+    btnSkipNote.addEventListener("click", () => commitNote(""));
+
+    noteInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitNote(noteInput.value);
+      }
+    });
+
+    btnStart.addEventListener("click", async () => {
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 260, height: 140 },
+          },
+          onScanSuccess
+        );
+        isScanning = true;
+        isPausedForNote = false;
+        btnStart.disabled = true;
+        btnStop.disabled = false;
+      } catch (err) {
+        showToast("No se pudo acceder a la cámara", true);
+        console.error(err);
+      }
+    });
+
+    btnStop.addEventListener("click", async () => {
+      if (!isScanning) return;
+      try {
+        noteBox.classList.remove("active");
+        pendingCode = null;
+        editingIndex = null;
+        isPausedForNote = false;
+        await html5QrCode.stop();
+        isScanning = false;
+        btnStart.disabled = false;
+        btnStop.disabled = true;
+      } catch (err) {
+        console.error(err);
+      }
+    });
+
+    btnCopy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(getShareText());
+        showToast("Lista copiada al portapapeles");
+      } catch {
+        showToast("Error al copiar", true);
+      }
+    });
+
+    btnShare.addEventListener("click", async () => {
+      const text = getShareText();
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "Códigos escaneados",
+            text,
+          });
+        } catch (err) {
+          if (err.name !== "AbortError") showToast("No se pudo compartir", true);
+        }
+      } else {
+        await navigator.clipboard.writeText(text);
+        showToast("Copiado (tu navegador no soporta compartir directo)");
+      }
+    });
+
+    btnClear.addEventListener("click", () => {
+      if (confirm("¿Deseas borrar todos los códigos escaneados?")) {
+        codes = [];
+        saveCodes();
+        renderList();
+      }
+    });
+
+    renderList();
+  </script>
+</body>
+</html>
